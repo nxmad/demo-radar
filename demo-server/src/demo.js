@@ -2,34 +2,31 @@ import fs from 'fs';
 import fsPromises from 'fs/promises';
 import { parseTicks, parseEvent } from '@laihoe/demoparser2';
 
-const YOUR_STEAM_ID = '76561198994139482';
-const YOUR_DEMO_PATH = '/mnt/c/Program Files (x86)/Steam/steamapps/common/Counter-Strike Global Offensive/game/csgo/1.dem';
-
 export const genArr = (start, length) => {
   return Array.from({ length }, (_, i) => i+start);
 }
 
 export const findLatestTick2 = (buf) => {
-  const ticks = parseTicks(buf ?? YOUR_DEMO_PATH, [], undefined, undefined, true);
+  const ticks = parseTicks(buf, [], undefined, undefined, true);
   
   return ticks.tick.reduce((max, current) => Math.max(max, current), 0);
 }
 
 export const findLatestTick = (buf, closest) => {
   const wantedTicks = genArr(closest, 3680);
-  const ticks = parseTicks(buf ?? YOUR_DEMO_PATH, [], wantedTicks, undefined, true);
+  const ticks = parseTicks(buf, [], wantedTicks, undefined, true);
   
   return ticks.tick.reduce((max, current) => Math.max(max, current), 0);
 }
 
 export const findClosestTick = (buf) => {
-  const events = parseEvent(buf ?? YOUR_DEMO_PATH, "round_start");
+  const events = parseEvent(buf, "round_start");
 
   return events.reduce((max, e) => Math.max(max, e.tick), 0);
 }
 
 export const getLatestInfo = (buf, closest) => {
-  let res = parseTicks(buf ?? YOUR_DEMO_PATH, [
+  let res = parseTicks(buf, [
     "X", // m_position[x]
     "Y", // m_position[y]
     "player_name", // m_name
@@ -46,7 +43,7 @@ export const getLatestInfo = (buf, closest) => {
   ], genArr(closest, 100));
 	// @TODO: m_player_data["m_weapons"] = nlohmann::json{};
 
-  const local = res.find(p => p.player_steamid === YOUR_STEAM_ID)?.team_num ?? 2;
+  const local = res.find(p => p.player_steamid === process.env.YOUR_STEAM_ID)?.team_num ?? 2;
   const latestTick = res.map(p => p.tick).reduce((prev, cur) => prev > cur ? prev : cur, 0);
 
   res = res.filter(p => p.tick === latestTick && p.team_num !== 0);
@@ -87,11 +84,11 @@ export const getLatestInfo = (buf, closest) => {
 }
 
 export const watchDemo = (cb) => {
-  fs.watchFile(YOUR_DEMO_PATH, (cur) => {
+  fs.watchFile(process.env.YOUR_DEMO_PATH, (cur) => {
     cb(cur.size > 0);
   });
 }
 
-export const readDemo = async () => {
-  return fsPromises.readFile(YOUR_DEMO_PATH);
+export const readDemo = () => {
+  return fsPromises.readFile(process.env.YOUR_DEMO_PATH);
 }

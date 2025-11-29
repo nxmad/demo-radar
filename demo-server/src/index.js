@@ -1,9 +1,12 @@
 import { run, publish } from './server.js';
 import { findClosestTick, findLatestTick, findLatestTick2, getLatestInfo, readDemo, watchDemo } from './demo.js';
 import { measure } from './perf.js';
+import { loadEnvFile } from 'node:process';
+
+loadEnvFile();
 
 let latestTick = 0;
-let inProgress = 0;
+let inProgress = false;
 
 const server = run();
 
@@ -30,7 +33,24 @@ server.on("connection", (ws, request) => {
 });
 
 const updateState = async () => {
-  const buf = await readDemo();
+  let buf;
+
+  try {
+    const { result } = await measure('Load demo', readDemo);
+
+    buf = result;
+  } catch (e) {
+    if (e.code === 'ENOENT') {
+      return publish({
+        alert: {
+          type: 'error',
+          text: 'No demo file found'
+        }
+      });
+    }
+
+    throw e;
+  }
 
   if (latestTick === 0) {
     await measure('Find closest tick', () => {
@@ -62,10 +82,14 @@ const triggerUpdate = async () => {
     await updateState();
   } catch (e) {
     const msg = 'Error parsing demo:' + e;
+
     console.log(msg);
 
     publish({
-      error: msg,
+      alert: {
+        type: 'error',
+        text: msg,
+      },
     });
   }
 
